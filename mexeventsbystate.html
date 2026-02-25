@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CJNG Violence by State — Choropleth Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:#1a1a2e; color:#e0e0e0; }
+
+#header {
+  background:#16213e; padding:14px 24px; border-bottom:2px solid #e74c3c;
+  display:flex; justify-content:space-between; align-items:center;
+}
+#header h1 { font-size:17px; color:#fff; }
+#header p { font-size:12px; color:#aaa; margin-top:3px; }
+#header .stats { font-size:12px; color:#f39c12; text-align:right; }
+
+#container { display:flex; height:calc(100vh - 56px); }
+
+/* Sidebar */
+#sidebar {
+  width:340px; min-width:340px; background:#16213e;
+  border-right:1px solid #333; display:flex; flex-direction:column; overflow:hidden;
+}
+#sidebar-header {
+  padding:12px 16px; border-bottom:1px solid #333;
+  font-size:14px; font-weight:600; color:#e74c3c;
+  display:flex; justify-content:space-between; align-items:center;
+}
+#state-list { flex:1; overflow-y:auto; }
+#state-list::-webkit-scrollbar { width:6px; }
+#state-list::-webkit-scrollbar-track { background:#16213e; }
+#state-list::-webkit-scrollbar-thumb { background:#444; border-radius:3px; }
+
+.state-item {
+  padding:10px 16px; border-bottom:1px solid #1a1a2e; cursor:pointer;
+  transition:background 0.15s; display:flex; justify-content:space-between; align-items:center;
+}
+.state-item:hover { background:#1a1a2e; }
+.state-item.active { background:#2c1810; border-left:3px solid #e74c3c; }
+.state-name { font-size:13px; font-weight:500; }
+.state-badge {
+  background:#e74c3c; color:#fff; font-size:11px; font-weight:700;
+  padding:2px 8px; border-radius:10px; min-width:28px; text-align:center;
+}
+
+.state-events {
+  display:none; padding:0 16px 10px 16px;
+  border-bottom:1px solid #1a1a2e; background:#111a30;
+}
+.state-events.open { display:block; }
+.event-item { padding:7px 0; border-bottom:1px solid rgba(26,26,46,0.3); font-size:12px; cursor:pointer; }
+.event-item:hover { color:#fff; }
+.event-item:last-child { border-bottom:none; }
+.event-title { color:#ddd; font-weight:500; }
+.event-time { color:#f39c12; font-size:11px; margin-top:2px; }
+.event-type-dot {
+  display:inline-block; width:8px; height:8px; border-radius:50%;
+  margin-right:6px; vertical-align:middle;
+}
+
+.zoom-btn {
+  display:inline-block; margin:8px 0 4px 0; padding:5px 14px;
+  background:#e74c3c; color:#fff; border:none; border-radius:4px;
+  font-size:11px; cursor:pointer;
+}
+.zoom-btn:hover { background:#c0392b; }
+
+.back-btn {
+  display:none; padding:4px 12px; background:#2c3e50; color:#ecf0f1;
+  border:none; border-radius:4px; font-size:11px; cursor:pointer;
+}
+.back-btn:hover { background:#34495e; }
+
+/* Map */
+#map { flex:1; }
+
+/* Popups */
+.leaflet-popup-content-wrapper {
+  background:#1a1a2e !important; color:#e0e0e0 !important;
+  border:1px solid #e74c3c !important; border-radius:8px !important; max-width:380px;
+}
+.leaflet-popup-tip { background:#1a1a2e !important; border:1px solid #e74c3c !important; }
+.leaflet-popup-content { font-size:13px; line-height:1.5; }
+.leaflet-popup-content h3 { color:#e74c3c; font-size:14px; margin-bottom:6px; }
+.leaflet-popup-content .state-tag {
+  display:inline-block; background:#2c3e50; color:#ecf0f1; padding:1px 8px;
+  border-radius:10px; font-size:11px; margin-bottom:6px;
+}
+.leaflet-popup-content .time { color:#f39c12; font-weight:600; }
+.leaflet-popup-content .detail { color:#ccc; margin-top:4px; }
+
+/* Tooltip */
+.state-tooltip {
+  background:#16213e !important; color:#e0e0e0 !important;
+  border:1px solid #e74c3c !important; font-size:12px; padding:6px 10px !important;
+}
+.state-tooltip::before { border-top-color:#e74c3c !important; }
+
+/* Legend */
+#legend {
+  position:absolute; bottom:20px; right:20px;
+  background:rgba(22,33,62,0.92); border:1px solid #444; border-radius:8px;
+  padding:10px 14px; z-index:1000; font-size:11px; line-height:1.8;
+}
+#legend h4 { color:#e74c3c; margin-bottom:4px; font-size:12px; }
+.legend-row { display:flex; align-items:center; gap:6px; }
+.legend-swatch { width:18px; height:12px; border-radius:2px; display:inline-block; flex-shrink:0; }
+
+/* Info box */
+.info-box {
+  position:absolute; top:10px; right:10px;
+  background:rgba(22,33,62,0.92); border:1px solid #444; border-radius:8px;
+  padding:12px 16px; z-index:1000; font-size:12px; max-width:250px; line-height:1.6;
+}
+.info-box h4 { color:#e74c3c; margin-bottom:4px; }
+.info-box .hl { color:#f39c12; font-weight:600; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>CJNG Violence by State \u2014 February 22\u201325, 2026</h1>
+    <p>Choropleth map: states shaded by number of documented incidents</p>
+  </div>
+  <div class="stats">
+    <div><strong>170</strong> mapped incidents</div>
+    <div><strong>22</strong> states affected</div>
+  </div>
+</div>
+
+<div id="container">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <span>States by Event Count</span>
+      <button class="back-btn" id="backBtn" onclick="resetView()">\u2190 All States</button>
+    </div>
+    <div id="state-list"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<div id="loading" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#16213e;color:#e74c3c;padding:20px 30px;border-radius:8px;border:1px solid #e74c3c;font-size:14px;z-index:9999;">Loading state boundaries...</div>
+
+<script>
+// ======================================
+// EMBEDDED DATA
+// ======================================
+var incidents = [{"id": "jal-tapalpa-1", "lat": 19.952, "lng": -103.761, "type": "military_op", "size": "large", "state": "Jalisco", "title": "Tapalpa — Military operation kills El Mencho", "time": "Feb 22, ~7:20 AM", "detail": "3-hour firefight at rural compound. 8 CJNG killed including El Mencho. 6 helicopters, 200-300 personnel. One helicopter hit by rocket launcher, emergency-landed at Sayula. El Mencho died during airlift. CIA provided intelligence."}, {"id": "jal-tapalpa-2", "lat": 19.955, "lng": -103.758, "type": "armed_clash", "size": "normal", "state": "Jalisco", "title": "Tapalpa — Continued armed clashes (Monday)", "time": "Feb 23", "detail": "Gunshots heard throughout Monday. At least one dead man found beside bullet-pocked vehicle. Smoke rising from outskirts. Roads still blocked by cartel fighters."}, {"id": "jal-grullo", "lat": 19.808, "lng": -104.22, "type": "military_op", "size": "large", "state": "Jalisco", "title": "El Grullo — 'El Tuli' killed", "time": "Feb 22, ~9:30 AM", "detail": "Hugo César Macías Ureña, El Mencho's right-hand man and coordinator of the nationwide narcobloqueos, killed by military while fleeing in vehicle. Had offered MX$20,000 bounty per Mexican soldier killed."}, {"id": "jal-gdl-1", "lat": 20.63, "lng": -103.38, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Buenavista District, Carretera GDL-Morelia km 40", "time": "Feb 22, ~9:00 AM", "detail": "Vehicle blockade sealing primary route to Morelia. 4 hours duration. Long backup of commercial trucks."}, {"id": "jal-gdl-2", "lat": 20.655, "lng": -103.37, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Av. Adolfo B. Horn & Av. Ventorro", "time": "Feb 22, ~9:15 AM", "detail": "Vehicle blockade with burning tires. East-west arterial blocked. 3.5 hours."}, {"id": "jal-gdl-3", "lat": 20.64, "lng": -103.395, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Camino a San Isidro Mazatepec & Pino Suárez", "time": "Feb 22, ~9:30 AM", "detail": "Vehicle blockade. Access to southern residential areas restricted. 4 hours."}, {"id": "jal-gdl-4", "lat": 20.648, "lng": -103.41, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Camino a la Soledad & Allende", "time": "Feb 22, ~9:45 AM", "detail": "Vehicle blockade blocking western industrial zone. 3 hours."}, {"id": "jal-gdl-5", "lat": 20.668, "lng": -103.347, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Av. Independencia & Juárez", "time": "Feb 22, ~10:00 AM", "detail": "Vehicle burned at major downtown intersection. 5 hours. Symbolic smoldering wreck in heart of capital."}, {"id": "jal-gdl-gas", "lat": 20.662, "lng": -103.355, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Guadalajara — Gas station set on fire", "time": "Feb 22", "detail": "Gas station set on fire in the city."}, {"id": "jal-gdl-airport", "lat": 20.522, "lng": -103.311, "type": "other", "size": "large", "state": "Jalisco", "title": "Guadalajara International Airport — Gunfire, 56+ flights canceled", "time": "Feb 22-24", "detail": "Gunfire reported at airport. 56+ flights canceled, 35 delayed. Airlines unable to guarantee safe ground transportation."}, {"id": "jal-gdl-ghost", "lat": 20.66, "lng": -103.35, "type": "shutdown", "size": "large", "state": "Jalisco", "title": "Guadalajara — Ghost town, total shutdown", "time": "Feb 22-23", "detail": "All public transit suspended. CJNG threat messages told residents stay indoors from 2:00 PM. 1,080+ tourists slept at Guadalajara Zoo. 5 Oxxo stores burned in city. Light rail closed. All bus routes suspended Feb 22-24."}, {"id": "jal-zap-1", "lat": 20.74, "lng": -103.405, "type": "burning", "size": "large", "state": "Jalisco", "title": "Zapopan — Periférico & Carretera a Saltillo: Fuel tanker burned", "time": "Feb 22, ~8:45 AM", "detail": "Fuel tanker truck burned. Hazmat incident with toxic fumes. 6+ hours. Backed up traffic 15+ km. Sealed primary route to northern Mexico."}, {"id": "jal-zap-2", "lat": 20.745, "lng": -103.4, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Bosques de San Isidro & Carretera a Saltillo", "time": "Feb 22, ~9:00 AM", "detail": "Secondary blockade on adjacent road. Alternate route also blocked. 5 hours."}, {"id": "jal-zap-3", "lat": 20.7, "lng": -103.42, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Zapopan — Periférico & Vallarta", "time": "Feb 22, ~9:10 AM", "detail": "Vehicle blockade with burning vehicles. Western loop sealed. 4 hours."}, {"id": "jal-zap-4", "lat": 20.73, "lng": -103.43, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Carretera a Nogales & Allende", "time": "Feb 22, ~9:20 AM", "detail": "Vehicle blockade. Routes toward northern border restricted. 4.5 hours."}, {"id": "jal-zap-5", "lat": 20.735, "lng": -103.435, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Venta del Astillero", "time": "Feb 22, ~9:30 AM", "detail": "Blockade. Industrial commercial zone access blocked. 3.5 hours."}, {"id": "jal-zap-6", "lat": 20.71, "lng": -103.39, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Av. Aviación & Ocampo", "time": "Feb 22, ~9:40 AM", "detail": "Vehicle blockade. East-west commercial access blocked. 3 hours."}, {"id": "jal-zap-7", "lat": 20.705, "lng": -103.4, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Vallarta & Aviación", "time": "Feb 22, ~10:00 AM", "detail": "Intersection blockade. Major shopping district access restricted. 4 hours."}, {"id": "jal-zap-8", "lat": 20.69, "lng": -103.415, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Juan Gil Preciado & Arco del Triunfo", "time": "Feb 22, ~10:15 AM", "detail": "Vehicle blockade. Southern district access blocked. 3.5 hours."}, {"id": "jal-zap-9", "lat": 20.695, "lng": -103.425, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Periférico & Valdepeñas", "time": "Feb 22, ~10:30 AM", "detail": "Vehicle blockade. Southwestern loop affected. 3 hours."}, {"id": "jal-zap-10", "lat": 20.72, "lng": -103.37, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Zapopan — Periférico & Tabachines: BRT shutdown", "time": "Feb 22, ~10:45 AM", "detail": "Blockade with vehicle burning. Mi Macro Periférico BRT system suspended from this point. Closed through Feb 24."}, {"id": "jal-zap-11", "lat": 20.75, "lng": -103.44, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Juan Gil Preciado & Carretera a Colotlán", "time": "Feb 22, ~11:00 AM", "detail": "Vehicle blockade. Northern commercial corridor blocked. 3.5 hours."}, {"id": "jal-zap-12", "lat": 20.755, "lng": -103.445, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Valle de los Molinos & Carretera a Colotlán", "time": "Feb 22, ~11:15 AM", "detail": "Secondary blockade on same corridor. 3 hours."}, {"id": "jal-zap-13", "lat": 20.7, "lng": -103.38, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Zapopan — Patria & Federalismo", "time": "Feb 22, ~11:30 AM", "detail": "Blockade. Downtown-adjacent area access restricted. 3.5 hours."}, {"id": "jal-zap-fatal", "lat": 20.692, "lng": -103.39, "type": "armed_clash", "size": "large", "state": "Jalisco", "title": "Zapopan — Av. de la Mancha & Calle Covadonga: FATAL CROSSFIRE", "time": "Feb 22, ~11:45 AM", "detail": "FATAL: Confrontation between National Guard and CJNG. 1 pregnant woman (3 months) killed in crossfire while CJNG was forcing drivers to abandon vehicles for arson."}, {"id": "jal-zap-sat", "lat": 20.717, "lng": -103.383, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Zapopan — SAT (tax authority) offices burned", "time": "Feb 22, afternoon", "detail": "Government tax facilities targeted and burned. Multiple Oxxo stores also burned."}, {"id": "jal-zap-ng", "lat": 20.725, "lng": -103.395, "type": "armed_clash", "size": "large", "state": "Jalisco", "title": "Zapopan — 6 National Guard soldiers killed", "time": "Feb 22", "detail": "One of six separate ambush locations across Jalisco where National Guard were killed."}, {"id": "jal-tlaq-1", "lat": 20.635, "lng": -103.31, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Tlaquepaque — Lázaro Cárdenas & Batalla de Zacatecas", "time": "Feb 22, ~9:30 AM", "detail": "Vehicles burned. Major commercial district access disrupted. 4 hours."}, {"id": "jal-tlaq-2", "lat": 20.638, "lng": -103.315, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Tlaquepaque — Lázaro Cárdenas & Río Seco", "time": "Feb 22, ~10:00 AM", "detail": "Vehicles burned at major intersection. Secondary commercial corridor blocked. 3.5 hours."}, {"id": "jal-tlaj", "lat": 20.36, "lng": -103.443, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Tlajomulco de Zúñiga — Multiple Oxxo stores burned", "time": "Feb 22", "detail": "Multiple Oxxo convenience stores burned. Multiple blockades, 3-4 hours each."}, {"id": "jal-pv-1", "lat": 20.653, "lng": -105.225, "type": "burning", "size": "large", "state": "Jalisco", "title": "Puerto Vallarta — Fires, shootouts, executions", "time": "Feb 22", "detail": "Multiple fires on streets/highways. Vehicles burned in Costco parking lot. Execution-style killings near airport. Spike strips on highways. Shootouts with private security. Autozone burned. Shelter-in-place ordered."}, {"id": "jal-pv-prison", "lat": 20.676, "lng": -105.207, "type": "armed_clash", "size": "large", "state": "Jalisco", "title": "Puerto Vallarta — Penal de Ixtapa prison break", "time": "Feb 22, ~11:00 AM", "detail": "Heavy vehicle rammed main gate. Armed assault. 1 prison guard killed. 23 prisoners escaped. Manhunt continued Monday."}, {"id": "jal-pv-airport", "lat": 20.68, "lng": -105.254, "type": "shutdown", "size": "large", "state": "Jalisco", "title": "Puerto Vallarta Airport — All international flights canceled", "time": "Feb 22-24", "detail": "47 flights canceled. Southwest, Alaska, United, Delta, Air Canada, WestJet, Porter, Volaris suspended. 10,000+ passengers stranded."}, {"id": "jal-cuatro", "lat": 19.73, "lng": -103.49, "type": "burning", "size": "large", "state": "Jalisco", "title": "Autopista GDL-Colima (Cuatro Caminos) — Tanker truck fire", "time": "Feb 22, ~10:30 AM", "detail": "Fuel truck burned at critical junction near Ciudad Guzmán. Hazmat response. 5+ hours. Hundreds stranded."}, {"id": "jal-acatlan", "lat": 20.1, "lng": -103.6, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Libre Highway km 49, Atoyac (Acatlán-Ciudad Guzmán) — Bus burned", "time": "Feb 22, ~11:00 AM", "detail": "Passenger bus burned. Minor passenger injuries. 4 hours."}, {"id": "jal-cguzman", "lat": 19.705, "lng": -103.462, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Ciudad Guzmán — Blockades and vehicle burnings", "time": "Feb 22", "detail": "Partial blockades and vehicle burnings at highway junctions."}, {"id": "jal-chapala", "lat": 20.293, "lng": -103.188, "type": "armed_clash", "size": "normal", "state": "Jalisco", "title": "Chapala — Narcobloqueos and shootings", "time": "Feb 22", "detail": "Narcobloqueos and shootings on highway from Guadalajara. Citizens warned not to travel."}, {"id": "jal-tecolotlan", "lat": 20.217, "lng": -104.05, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Tecolotlán — Road blockades and vehicle burnings", "time": "Feb 22", "detail": "Road blockades and vehicle burnings on southern highway."}, {"id": "jal-ayutla", "lat": 20.11, "lng": -104.36, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Ayutla — Road blockades", "time": "Feb 22", "detail": "Road blockades on southern highway."}, {"id": "jal-talpa", "lat": 20.38, "lng": -104.82, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Talpa de Allende — Road blockades", "time": "Feb 22", "detail": "Road blockades on southern highway."}, {"id": "jal-mascota", "lat": 20.525, "lng": -104.752, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Mascota — Road blockades", "time": "Feb 22", "detail": "Road blockades on southern highway toward Puerto Vallarta."}, {"id": "jal-sso", "lat": 20.75, "lng": -104.85, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "San Sebastián del Oeste — Road blockades", "time": "Feb 22", "detail": "Road blockades on southern highway."}, {"id": "jal-juanacatlan", "lat": 20.501, "lng": -103.162, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Juanacatlán — Oxxo stores burned", "time": "Feb 22", "detail": "Oxxo stores burned."}, {"id": "jal-altos", "lat": 20.9, "lng": -102.8, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Los Altos Sur region — Multiple Oxxo stores burned", "time": "Feb 22", "detail": "Multiple Oxxo stores burned across the region."}, {"id": "jal-atotonilco", "lat": 20.55, "lng": -102.51, "type": "armed_clash", "size": "large", "state": "Jalisco", "title": "Atotonilco el Alto — 8 National Guard soldiers killed", "time": "Feb 22", "detail": "Coordinated ambush of National Guard patrol. 8 soldiers killed."}, {"id": "jal-teocaltiche", "lat": 21.44, "lng": -102.57, "type": "armed_clash", "size": "normal", "state": "Jalisco", "title": "Teocaltiche — 1 National Guard soldier killed", "time": "Feb 22", "detail": "Attack on military installations."}, {"id": "jal-labarca", "lat": 20.286, "lng": -102.564, "type": "armed_clash", "size": "normal", "state": "Jalisco", "title": "La Barca — National Guard engagement", "time": "Feb 22", "detail": "Highway patrol interdiction. Multiple casualties. Blockades 4+ hours."}, {"id": "jal-canadas", "lat": 20.4, "lng": -103.1, "type": "armed_clash", "size": "normal", "state": "Jalisco", "title": "Las Cañadas area — National Guard engagement", "time": "Feb 22", "detail": "Remote region engagement. Multiple casualties."}, {"id": "jal-lagos", "lat": 21.358, "lng": -101.928, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Lagos de Moreno — Blockades", "time": "Feb 22-24", "detail": "Blockades continued into Feb 24+."}, {"id": "jal-jocotepec", "lat": 20.29, "lng": -103.43, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Jocotepec — Road blockades", "time": "Feb 22", "detail": "Road blockades. 3 hours."}, {"id": "jal-elsalto", "lat": 20.49, "lng": -103.2, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "El Salto — Vehicle blockades", "time": "Feb 22", "detail": "Vehicle blockades. 3.5 hours."}, {"id": "jal-tonila", "lat": 19.43, "lng": -103.53, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Tonila — Multiple incidents", "time": "Feb 22", "detail": "Multiple incidents. Ongoing."}, {"id": "jal-ameca", "lat": 20.55, "lng": -104.05, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Ameca — Blockades", "time": "Feb 22", "detail": "Blockades and commercial disruption. 3 hours."}, {"id": "jal-autlan", "lat": 19.77, "lng": -104.37, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Autlán de Navarro — Blockades", "time": "Feb 22-24", "detail": "Initial blockades with additional incidents Feb 23-24. 4+ hours."}, {"id": "jal-cihuatlan", "lat": 19.24, "lng": -104.57, "type": "burning", "size": "normal", "state": "Jalisco", "title": "Cihuatlán — Blockades and arson", "time": "Feb 22-24", "detail": "Blockades and arson. Continued Feb 23-24."}, {"id": "jal-tequila", "lat": 20.88, "lng": -103.83, "type": "blockade", "size": "normal", "state": "Jalisco", "title": "Tequila — Blockades on access routes", "time": "Feb 22", "detail": "Blockades on access routes. 3 hours."}, {"id": "mic-cointzio", "lat": 19.617, "lng": -101.283, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Cointzio — Vehicles burned to block roads", "time": "Feb 22", "detail": "Charred vehicles set on fire to block roads. Widely photographed by media."}, {"id": "mic-zitacuaro", "lat": 19.433, "lng": -100.367, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Zitácuaro — Road blockades", "time": "Feb 22", "detail": "Residents reported 'overwhelming fear.' Road blockades throughout municipality."}, {"id": "mic-numaran", "lat": 20.217, "lng": -102.033, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Numarán — Trailer burned on Zináparo-La Piedad highway", "time": "Feb 22, ~9:00 AM", "detail": "Trailer set on fire on highway. 4+ hours."}, {"id": "mic-jiquilpan", "lat": 19.988, "lng": -102.718, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Jiquilpan — Vehicle burned at Glorieta near Liconsa plant", "time": "Feb 22, ~9:15 AM", "detail": "Vehicle burned as road blockade. Gunmen shot at municipal government building. 3.5 hours."}, {"id": "mic-churintzio", "lat": 20.113, "lng": -102.123, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Churintzio — Truck driver forced out, vehicle burned", "time": "Feb 22, ~9:30 AM", "detail": "Armed men forced truck driver out of cab at gunpoint, shot the truck, set it on fire as blockade. 4 hours."}, {"id": "mic-ecuandureo", "lat": 20.15, "lng": -102.27, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Ecuandureo — Vehicle burned, blockade", "time": "Feb 22, ~10:00 AM", "detail": "Vehicle burned and blockade established. 3.5 hours."}, {"id": "mic-zamora-1", "lat": 20.013, "lng": -102.3, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Zamora — Zamora-La Barca highway blockade", "time": "Feb 22, ~8:00 AM", "detail": "Vehicle blockade sealing major route. 4 hours."}, {"id": "mic-zamora-2", "lat": 19.99, "lng": -102.31, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Zamora — Zamora-Jacona road blockade", "time": "Feb 22, ~8:30 AM", "detail": "Alternative route blocked. 4 hours."}, {"id": "mic-zamora-3", "lat": 19.97, "lng": -102.38, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Zamora — Zamora-Tangancícuaro road blockade", "time": "Feb 22, ~8:45 AM", "detail": "Third route sealed. Effectively closed Zamora commercial hub. 3.5 hours."}, {"id": "mic-lapiedad", "lat": 20.35, "lng": -102.02, "type": "armed_clash", "size": "large", "state": "Michoacán", "title": "La Piedad — Armed confrontation", "time": "Feb 22, afternoon", "detail": "Armed confrontation. 3 suspected sicarios killed, 4 police officers wounded."}, {"id": "mic-tarimbaro", "lat": 19.68, "lng": -101.17, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Tarímbaro — Banco del Bienestar branch shot at", "time": "Feb 22", "detail": "Armed men fired at a Banco del Bienestar branch."}, {"id": "mic-buenavista", "lat": 19.543, "lng": -102.529, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Buenavista-Tepalcatepec highway — Blockades", "time": "Feb 22, ~8:45 AM", "detail": "Blockades near Santa Ana and Puente de Fierro. 4+ hours."}, {"id": "mic-laruana", "lat": 19.2, "lng": -102.6, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "La Ruana — Blockade at Apatzingán-Buenavista junction", "time": "Feb 22", "detail": "Blockade at road junction."}, {"id": "mic-apatzingan-1", "lat": 19.09, "lng": -102.35, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Apatzingán — Apatzingán-Buenavista road blockade", "time": "Feb 22, ~7:45 AM", "detail": "First blockade in Michoacán. Cut off primary access between major towns. 5+ hours."}, {"id": "mic-apatzingan-2", "lat": 19.1, "lng": -102.38, "type": "blockade", "size": "normal", "state": "Michoacán", "title": "Apatzingán — Reactivated blockades (Monday)", "time": "Feb 23", "detail": "Reactivated blockades and burned vehicles on Monday."}, {"id": "mic-aguililla-1", "lat": 18.77, "lng": -102.78, "type": "burning", "size": "large", "state": "Michoacán", "title": "Aguililla (El Mencho's birthplace) — Blockades, 6 vehicles burned", "time": "Feb 23 (Monday)", "detail": "New blockades and vehicle burnings. At least 6 vehicles burned. El Mencho's birthplace."}, {"id": "mic-aguililla-2", "lat": 18.775, "lng": -102.775, "type": "armed_clash", "size": "large", "state": "Michoacán", "title": "Aguililla — Drone attack on Fiscalía del Estado", "time": "Feb 23", "detail": "Drone attack with explosives against state attorney general's office. Detonations and smoke columns. Cartel gunmen also attacked local military outpost."}, {"id": "mic-coalcoman", "lat": 18.78, "lng": -103.16, "type": "burning", "size": "normal", "state": "Michoacán", "title": "Coalcomán — Reactivated narcobloqueos (Monday)", "time": "Feb 23", "detail": "Vehicles burned. Banco del Bienestar branch attacked. Families reported fear."}, {"id": "mic-tierracaliente", "lat": 19.0, "lng": -102.5, "type": "other", "size": "normal", "state": "Michoacán", "title": "Tierra Caliente region — Explosive drones & IED mines", "time": "Feb 22-23", "detail": "CJNG deployed drone aircraft with explosive payloads and IED mine networks to prevent rival cartel advancement during retaliation."}, {"id": "gto-leon", "lat": 21.125, "lng": -101.686, "type": "burning", "size": "large", "state": "Guanajuato", "title": "León — 18 arson incidents by noon", "time": "Feb 22", "detail": "Coordinated attacks on businesses, Oxxo stores, and Farmacias Guadalajara. City-wide response."}, {"id": "gto-cap-1", "lat": 21.017, "lng": -101.257, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Guanajuato capital — Oxxo burned, Pueblito de Rocha", "time": "Feb 22, ~9:00 AM", "detail": "First confirmed Oxxo fire in state. Meters from a primary school."}, {"id": "gto-cap-2", "lat": 21.018, "lng": -101.255, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Guanajuato capital — Oxxo burned, Calle Cantarranas (Centro Histórico)", "time": "Feb 22, late morning", "detail": "Adjacent to Teatro Principal. Smoke damage to historic structures."}, {"id": "gto-cap-3", "lat": 21.016, "lng": -101.253, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Guanajuato capital — Oxxo burned, El Campanero (Centro Histórico)", "time": "Feb 22, late morning", "detail": "Another fire in historic district core."}, {"id": "gto-cap-4", "lat": 21.02, "lng": -101.26, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Guanajuato capital — Oxxo burned, San Javier neighborhood", "time": "Feb 22", "detail": "Coordinated fires burning simultaneously across city."}, {"id": "gto-cap-5", "lat": 21.015, "lng": -101.25, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Guanajuato capital — Oxxo burned, San José de Llanos", "time": "Feb 22", "detail": "Community retail services disrupted."}, {"id": "gto-irapuato", "lat": 20.674, "lng": -101.354, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Irapuato — Incendiary attacks on businesses", "time": "Feb 22", "detail": "Incendiary attacks on businesses reported."}, {"id": "gto-silao-1", "lat": 20.94, "lng": -101.43, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Silao — Oxxo burned, Community of Sopeña", "time": "Feb 22, morning", "detail": "Rural community retail disrupted."}, {"id": "gto-silao-2", "lat": 20.948, "lng": -101.428, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Silao — Oxxo burned, Carretera Federal 45 (León-Silao)", "time": "Feb 22, morning", "detail": "Federal highway 45 sealed. 4+ hours."}, {"id": "gto-moroleon", "lat": 20.13, "lng": -101.19, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Moroleón — Sabritas snack truck burned", "time": "Feb 22, afternoon", "detail": "Sabritas truck burned at entronque del libramiento Sur with carretera toward La Ordeña. Food supply chain disrupted."}, {"id": "gto-sfrincon", "lat": 21.196, "lng": -101.869, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "San Francisco del Rincón — Oxxo firebombed", "time": "Feb 22", "detail": "Oxxo on Bulevar Las Torres (Colonia Las Arboledas) firebombed with molotov cocktail."}, {"id": "gto-purisima-1", "lat": 21.04, "lng": -101.87, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Purísima del Rincón — 3 Oxxo stores burned, 1 woman injured", "time": "Feb 22, ~9:20 AM", "detail": "Three Oxxo stores burned. 1 woman injured with burns covering 10% of body at Oxxo in Colonia Los Manantiales. Trailer set on fire as road blockade."}, {"id": "gto-penjamo", "lat": 20.432, "lng": -101.722, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Pénjamo — Passenger bus burned, Bulevar Lázaro Cárdenas", "time": "Feb 22, ~10:30 AM", "detail": "Bus burned in front of secondary school 'la ETA.' Armed confrontations with security forces. 4+ hours."}, {"id": "gto-abasolo", "lat": 20.45, "lng": -101.53, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Abasolo — Oxxo burned at town entrance", "time": "Feb 22, ~10:15 AM", "detail": "At glorieta de la Megabandera on carretera toward Pénjamo. Town entrance blockade. 3.5 hours."}, {"id": "gto-doblado", "lat": 20.73, "lng": -101.95, "type": "burning", "size": "normal", "state": "Guanajuato", "title": "Manuel Doblado — Banco del Bienestar attacked", "time": "Feb 22, morning", "detail": "Government banking infrastructure targeted."}, {"id": "col-cumbre", "lat": 19.283, "lng": -103.75, "type": "burning", "size": "normal", "state": "Colima", "title": "Carretera Colima-La Cumbre — 2 vehicles burned", "time": "Feb 22, morning", "detail": "Two vehicles set on fire on highway toward Pihuamo. 3.5 hours."}, {"id": "col-comala", "lat": 19.33, "lng": -103.76, "type": "blockade", "size": "normal", "state": "Colima", "title": "Comala — Road blockade", "time": "Feb 22, morning", "detail": "Major agricultural municipality isolated. 3 hours."}, {"id": "col-armeria", "lat": 19.084, "lng": -103.975, "type": "burning", "size": "normal", "state": "Colima", "title": "Armería — Vehicle burned on highway bridge (km 303+800)", "time": "Feb 22, late morning", "detail": "Total road closure on Libramiento Armería-Manzanillo. 4 hours."}, {"id": "col-tepames", "lat": 19.21, "lng": -103.72, "type": "burning", "size": "normal", "state": "Colima", "title": "Carretera Colima-Tepames — Vehicle burned", "time": "Feb 22, afternoon", "detail": "One vehicle set on fire. 3 hours."}, {"id": "col-vilaalv", "lat": 19.165, "lng": -103.849, "type": "burning", "size": "normal", "state": "Colima", "title": "Carretera Villa de Álvarez-Minatitlán — 3 vehicles burned", "time": "Feb 22, afternoon", "detail": "Three vehicles set on fire at separate points. 4+ hours."}, {"id": "col-becerra", "lat": 19.24, "lng": -103.74, "type": "burning", "size": "normal", "state": "Colima", "title": "La Becerra — Vehicle burned on road", "time": "Feb 22, afternoon", "detail": "Vehicle burned. 3 hours."}, {"id": "col-puente", "lat": 19.07, "lng": -103.96, "type": "burning", "size": "normal", "state": "Colima", "title": "Autopista Colima-Manzanillo at Puente de Armería — Vehicle burned", "time": "Feb 22, midday", "detail": "Major highway to port sealed. 4 hours."}, {"id": "col-tecoman", "lat": 18.908, "lng": -103.878, "type": "burning", "size": "normal", "state": "Colima", "title": "Tecomán / Cerro de Ortega — Vehicle burned", "time": "Feb 22", "detail": "Vehicle burned on carretera toward Playa Azul, Michoacán. 3.5 hours."}, {"id": "col-madrid", "lat": 18.91, "lng": -103.87, "type": "blockade", "size": "normal", "state": "Colima", "title": "Crucero de Madrid, Tecomán — Road junction blockade", "time": "Feb 22", "detail": "Blockade at road junction."}, {"id": "col-manz", "lat": 19.11, "lng": -104.31, "type": "blockade", "size": "normal", "state": "Colima", "title": "Manzanillo-Minatitlán — Road blockade", "time": "Feb 22, afternoon", "detail": "Port access road blocked. 3+ hours."}, {"id": "col-port", "lat": 19.05, "lng": -104.32, "type": "disruption", "size": "large", "state": "Colima", "title": "Port of Manzanillo — Temporarily closed", "time": "Feb 22-23", "detail": "Mexico's busiest container port temporarily closed. Reopened Monday but freight movement still disrupted."}, {"id": "bc-tijuana", "lat": 32.515, "lng": -117.038, "type": "burning", "size": "normal", "state": "Baja California", "title": "Tijuana — Taxi burned on Avenida Internacional", "time": "Feb 22, morning", "detail": "Taxi intercepted and set on fire. Joint response: Municipal Police, Guardia Nacional, Ejército. 3-4 hours."}, {"id": "bc-tecate-1", "lat": 32.572, "lng": -116.57, "type": "burning", "size": "large", "state": "Baja California", "title": "Tecate — Tráiler burned on Autopista Tecate-El Hongo", "time": "Feb 22, midday", "detail": "Massive smoke columns visible for km. Backed up vehicles 10+ km. 4+ hours. Hazmat incident."}, {"id": "bc-tecate-2", "lat": 32.56, "lng": -116.54, "type": "burning", "size": "normal", "state": "Baja California", "title": "Tecate — Vehicle burned near toll booth (Tecate-Mexicali highway)", "time": "Feb 22", "detail": "Attributed to CJNG cells. Gunfire on carretera libre simultaneously."}, {"id": "bc-sanquintin", "lat": 30.53, "lng": -115.94, "type": "burning", "size": "normal", "state": "Baja California", "title": "San Quintín — Vehicle burnings on highway", "time": "Feb 22", "detail": "Vehicle burnings on highway reported by governor."}, {"id": "bc-sanfelipe", "lat": 31.03, "lng": -115.17, "type": "burning", "size": "normal", "state": "Baja California", "title": "Carretera to San Felipe — Commercial establishment burned", "time": "Feb 22", "detail": "Commercial establishment burned."}, {"id": "qroo-cancun", "lat": 21.162, "lng": -86.852, "type": "burning", "size": "large", "state": "Quintana Roo", "title": "Cancún — 3 vehicles burned, city entrance shut down", "time": "Feb 22", "detail": "Western entrance shut down. 3 vehicles burned on Mérida highway near Gas Imperial. Armed men forced drivers out at gunpoint. Marines, National Guard, Civil Protection deployed."}, {"id": "qroo-playa", "lat": 20.63, "lng": -87.074, "type": "burning", "size": "normal", "state": "Quintana Roo", "title": "Playa del Carmen — Cars burned at Centro Maya & near Plaza Las Américas", "time": "Feb 22, ~10:30 AM", "detail": "2 cars burned in Centro Maya parking lot. Another vehicle burned near Plaza Las Américas. Men on motorcycles setting fires."}, {"id": "qroo-tulum", "lat": 20.211, "lng": -87.465, "type": "burning", "size": "normal", "state": "Quintana Roo", "title": "Tulum — 2 Oxxo stores & 3 vehicles burned", "time": "Feb 22", "detail": "2 Oxxo stores burned. 3 vehicles burned on outskirt highways. Tulum-Cobá highway closed."}, {"id": "qroo-cozumel", "lat": 20.51, "lng": -86.945, "type": "burning", "size": "normal", "state": "Quintana Roo", "title": "Cozumel — Bodega Aurrerá & Oxxo burned", "time": "Feb 22", "detail": "Fire at Bodega Aurrerá (Colonia Maravilla). Oxxo burned (Colonia Altamar). One arrest."}, {"id": "nay-tepic", "lat": 21.509, "lng": -104.895, "type": "burning", "size": "large", "state": "Nayarit", "title": "Tepic — All commerce shut down, vehicles burned citywide", "time": "Feb 22", "detail": "Streets emptied. Armed men with radios forced civilians from cars and burned them. Governor ordered residents to stay home."}, {"id": "nay-xalisco", "lat": 21.431, "lng": -104.893, "type": "burning", "size": "normal", "state": "Nayarit", "title": "Tepic-Xalisco boulevard (Curva del Guayabo) — 4+ vehicles burned", "time": "Feb 22", "detail": "2 cars and 2 trucks burned on lane toward Puerto Vallarta. Vehicles burned near Universidad Tecnológica."}, {"id": "nay-mazatlan", "lat": 21.55, "lng": -105.05, "type": "blockade", "size": "normal", "state": "Nayarit", "title": "Carretera Tepic-Mazatlán — Total road closure", "time": "Feb 22", "detail": "Total road closure due to vehicle burnings."}, {"id": "nay-border", "lat": 21.2, "lng": -104.5, "type": "other", "size": "normal", "state": "Nayarit", "title": "Nayarit-Jalisco border — Antibloqueo operations", "time": "Feb 22", "detail": "Security forces deployed along state border."}, {"id": "tam-reynosa", "lat": 26.051, "lng": -98.298, "type": "blockade", "size": "large", "state": "Tamaulipas", "title": "Reynosa — Massive blockades, buses hijacked & burned", "time": "Feb 22", "detail": "Blockades at city entrances/exits. Armed men hijacked buses and trucks, burned as barricades. Colonias Cumbres, Las Urracas, Puerta del Sol affected. Libramiento a Monterrey blocked. U.S. shelter-in-place."}, {"id": "tam-nuevoldo", "lat": 27.486, "lng": -99.507, "type": "burning", "size": "normal", "state": "Tamaulipas", "title": "Nuevo Laredo — Blockades and vehicle fires", "time": "Feb 22", "detail": "Blockades and vehicles set on fire on the U.S. border."}, {"id": "tam-miguel", "lat": 26.4, "lng": -99.03, "type": "blockade", "size": "normal", "state": "Tamaulipas", "title": "Miguel Alemán — Mobility disruptions", "time": "Feb 22", "detail": "Disruptions and blockades extending from Reynosa."}, {"id": "gro-acp-1", "lat": 16.88, "lng": -99.87, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Acapulco — Bus burned at Las Cruces (distribuidor vial)", "time": "Feb 22, ~9:50 AM", "detail": "Public transit bus (ruta Hospital-Vacacional-Sector 6 Centro) forced to stop. Passengers/driver forced off at gunpoint. Bus doused with gasoline, ignited. First emergency call of the day."}, {"id": "gro-acp-2", "lat": 16.86, "lng": -99.86, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Acapulco — Van burned on Blvd. Vicente Guerrero, Col. Ciudad Renacimiento", "time": "Feb 22, shortly after 10:00 AM", "detail": "Passenger van burned in front of Coppel store. Boulevard shut down. Military snipers on pedestrian bridge. All nearby shops closed."}, {"id": "gro-acp-3", "lat": 16.87, "lng": -99.92, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Acapulco — Urvan burned on Calzada Pie de la Cuesta", "time": "Feb 22, 10:00 AM-noon", "detail": "Ruta Pie de la Cuesta-Centro transit van destroyed. Main gateway toward Costa Grande/Zihuatanejo blocked."}, {"id": "gro-acp-4", "lat": 17.028, "lng": -99.755, "type": "blockade", "size": "large", "state": "Guerrero", "title": "Acapulco — Tráiler burned at Caseta La Venta, Autopista del Sol (km 366)", "time": "Feb 22, ~10:00 AM", "detail": "Tráiler positioned across highway and burned. Main highway to Chilpancingo/Mexico City blocked. CAPUFE closed La Venta toll plaza."}, {"id": "gro-acp-5", "lat": 16.864, "lng": -99.883, "type": "armed_clash", "size": "normal", "state": "Guerrero", "title": "Acapulco — Shooting at PIM headquarters, Colonia Emiliano Zapata", "time": "Feb 22, ~12:00 PM", "detail": "Armed men on motorcycles fired on state attorney general's police building. 1 Guardia Nacional officer and 1 civilian wounded. 'El Piter' (CJNG plaza boss) arrested."}, {"id": "gro-acp-6", "lat": 16.853, "lng": -99.87, "type": "shutdown", "size": "large", "state": "Guerrero", "title": "Acapulco — Total citywide shutdown", "time": "Feb 22, 10:00 AM onward", "detail": "Acabús BRT suspended 5 hrs. All urban buses suspended. Estrella de Oro/Costa Line suspended 9 hrs. La Gran Plaza and all Costera shops closed. Archbishop closed all churches. Schools suspended Monday."}, {"id": "gro-acp-airport", "lat": 16.757, "lng": -99.754, "type": "disruption", "size": "normal", "state": "Guerrero", "title": "Acapulco International Airport — Flights delayed ~1 hour", "time": "Feb 22", "detail": "Airport not directly attacked but flights delayed due to surrounding violence."}, {"id": "gro-zih-1", "lat": 17.733, "lng": -101.6, "type": "burning", "size": "large", "state": "Guerrero", "title": "Zihuatanejo — Cargo truck burned at Libramiento a Pantla / La Salitrera", "time": "Feb 22, ~2:00 PM", "detail": "First Zihuatanejo incident. Armed men forced driver of cargo truck (from Estado de México) out at gunpoint. Response: firefighters, SEMAR, Guardia Nacional."}, {"id": "gro-zih-2", "lat": 17.645, "lng": -101.547, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Car burned in Colonia Nuevo Amanecer", "time": "Feb 22, shortly after 2:00 PM", "detail": "Armed men with gasoline set parked automobile on fire alongside Bulevar Paseo de Zihuatanejo."}, {"id": "gro-zih-3", "lat": 17.642, "lng": -101.544, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Vehicles burned in Colonia La Noria (2 incidents)", "time": "Feb 22, afternoon + ~6:00 PM", "detail": "Compact vehicles burned on Blvd. Paseo de Zihuatanejo. Second fire ~6 PM near La Noria market. Neighbors helped control fire."}, {"id": "gro-zih-4", "lat": 17.901, "lng": -101.81, "type": "burning", "size": "large", "state": "Guerrero", "title": "Zihuatanejo — 2 'Las Dos Costas' Urvans + car burned near Lagunillas/San Jerónimo", "time": "Feb 22, afternoon", "detail": "On Carretera Zihuatanejo-Lázaro Cárdenas. 2 transit Urvans + 1 private car burned. Armed men also raided Las Dos Costas company HQ."}, {"id": "gro-zih-5", "lat": 17.633, "lng": -101.514, "type": "attempted", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Attempted Urvan burning at Chedraui / Airport route", "time": "Feb 22, ~3:00 PM", "detail": "Armed men attempted to burn transit Urvan in front of Chedraui supermarket. Firefighters prevented full destruction."}, {"id": "gro-zih-6", "lat": 17.639, "lng": -101.553, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Car burned on Calle Palmas, Centro (downtown)", "time": "Feb 22, ~5:00 PM", "detail": "Compact automobile burned in city center. Massive multi-agency response: firefighters, SEMAR, Army, State Police, Guardia Nacional, Municipal Police."}, {"id": "gro-zih-7a", "lat": 17.635, "lng": -101.555, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Vehicle burned in El Embalse", "time": "Feb 22, afternoon", "detail": "Vehicle burning in Colonia El Embalse, ~1 km west of centro."}, {"id": "gro-zih-7b", "lat": 17.637, "lng": -101.477, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Vehicle burned in El Coacoyul", "time": "Feb 22, afternoon", "detail": "Vehicle burning in El Coacoyul, ~8 km east of centro."}, {"id": "gro-zih-7c", "lat": 17.645, "lng": -101.54, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Vehicle burned in Agua de Correa", "time": "Feb 22, afternoon", "detail": "Armed men with gasoline set vehicle on fire. ~2 km east of centro."}, {"id": "gro-zih-7d", "lat": 17.64, "lng": -101.553, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Vehicle burned at Laguna Las Salinas", "time": "Feb 22, afternoon", "detail": "Vehicle burning at Las Salinas lagoon area, central Zihuatanejo."}, {"id": "gro-zih-8", "lat": 17.638, "lng": -101.55, "type": "burning", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Motorcycle burned", "time": "Feb 22, afternoon", "detail": "At least one motorcycle burned. Exact location unspecified within municipality."}, {"id": "gro-zih-hq", "lat": 17.642, "lng": -101.542, "type": "hq_attack", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo — Las Dos Costas Transit Co. HQ raided", "time": "Feb 22, afternoon", "detail": "Armed men entered headquarters, forcibly removed parked transit vehicles, burned them on the street."}, {"id": "gro-zih-shut", "lat": 17.654, "lng": -101.592, "type": "shutdown", "size": "normal", "state": "Guerrero", "title": "Zihuatanejo/Ixtapa — Commerce shutdown & shelter-in-place", "time": "Feb 22, 3:00 PM onward", "detail": "Sam's Club, Soriana, Walmart, Oxxo closed. All transit suspended. Primera Plus, Estrella Blanca halted. Resorts sheltered guests (86.8% Ixtapa / 76.7% Zihuatanejo occupancy). Roads cleared by 6:20 PM."}, {"id": "gro-launion", "lat": 17.99, "lng": -101.85, "type": "burning", "size": "normal", "state": "Guerrero", "title": "La Unión — Part of Zihuatanejo violence count", "time": "Feb 22", "detail": "Included in '8 vehicles burned in Zihuatanejo and La Unión' count. CJNG cell confirmed. Transit suspended."}, {"id": "pue-orizaba", "lat": 18.821, "lng": -97.15, "type": "burning", "size": "normal", "state": "Puebla", "title": "Puebla-Orizaba autopista (near Nogales) — Trailer burned", "time": "Feb 22", "detail": "Trailer set on fire. Highway blockade."}, {"id": "pue-tlahuapan", "lat": 19.317, "lng": -98.567, "type": "burning", "size": "normal", "state": "Puebla", "title": "Santa Rita Tlahuapan (México-Puebla highway) — Truck burned", "time": "Feb 22", "detail": "Truck burned. Highway blockade."}, {"id": "pue-sierra", "lat": 20.35, "lng": -97.45, "type": "blockade", "size": "normal", "state": "Puebla", "title": "Sierra Norte / Tihuatlán-Tuxpan route — Road blockade", "time": "Feb 22", "detail": "Road blockade on northern route."}, {"id": "sin-villaunion", "lat": 23.185, "lng": -106.423, "type": "burning", "size": "large", "state": "Sinaloa", "title": "Villa Unión, Mazatlán — 2 tráilers burned, bus hijacked", "time": "Feb 22", "detail": "Two tráilers set on fire on Blvd. Niños Héroes blocking all entry/exit. Passenger bus (Autotransportes UAS) hijacked, passengers evacuated, bus burned. 2 journalists from Noroeste beaten and held at gunpoint."}, {"id": "sin-escuinapa", "lat": 22.833, "lng": -105.783, "type": "blockade", "size": "normal", "state": "Sinaloa", "title": "Escuinapa (Tecualilla area) — Autopista Mazatlán-Tepic blockade", "time": "Feb 22", "detail": "Burned vehicle used as blockade. Cleared by security forces."}, {"id": "sin-musicians", "lat": 23.0, "lng": -106.1, "type": "burning", "size": "normal", "state": "Sinaloa", "title": "Between Mazatlán & Escuinapa — 'Grupo Línea M' musicians attacked", "time": "Feb 22", "detail": "Band intercepted by armed men returning from Mexico City. Van and all instruments/recording equipment set on fire."}, {"id": "ver-norte1", "lat": 20.75, "lng": -97.383, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Tihuatlán-Álamo highway — Cargo trucks burned", "time": "Feb 22", "detail": "Armed men intercepted and burned cargo trucks on federal highway."}, {"id": "ver-norte2", "lat": 20.7, "lng": -97.4, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Vía Tuxpan-Potrero (at Alazán Canoas) — Truck burned", "time": "Feb 22", "detail": "Truck set on fire."}, {"id": "ver-norte3", "lat": 20.8, "lng": -97.5, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Autopista México-Tuxpan — Semi-truck burned", "time": "Feb 22", "detail": "Tractocamión burned."}, {"id": "ver-centro", "lat": 18.85, "lng": -96.917, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Autopista 150D (Orizaba-Córdoba-Fortín) — Semi-trucks burned", "time": "Feb 22", "detail": "Tractocamiones set on fire to block highway. Dense smoke near Fortín de las Flores."}, {"id": "ver-sur1", "lat": 18.134, "lng": -94.458, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Coatzacoalcos-Villahermosa highway (Ejido 5 de Mayo) — 2 cargo vehicles burned", "time": "Feb 22", "detail": "Two cargo vehicles consumed by fire."}, {"id": "ver-sur2", "lat": 18.15, "lng": -94.43, "type": "burning", "size": "normal", "state": "Veracruz", "title": "Coatzacoalcos & Agua Dulce — Semi-trucks burned", "time": "Feb 22", "detail": "Tractocamiones set on fire on highway segments."}, {"id": "ags-romo", "lat": 22.083, "lng": -102.283, "type": "burning", "size": "normal", "state": "Aguascalientes", "title": "San Francisco de los Romo (Carretera 45 Norte, km 22) — Trailer burned", "time": "Feb 22", "detail": "Trailer hijacked and set on fire."}, {"id": "ags-sur", "lat": 21.85, "lng": -102.3, "type": "burning", "size": "normal", "state": "Aguascalientes", "title": "Aguascalientes-Jalisco border (Carretera 45 Sur) — Trailer burned", "time": "Feb 22", "detail": "Trailer stolen and burned."}, {"id": "ags-ojuelos", "lat": 21.9, "lng": -102.2, "type": "burning", "size": "normal", "state": "Aguascalientes", "title": "Carretera 70 toward Ojuelos — Dairy truck burned", "time": "Feb 22", "detail": "Dairy company truck stopped and burned."}, {"id": "ags-banco", "lat": 21.885, "lng": -102.292, "type": "burning", "size": "normal", "state": "Aguascalientes", "title": "City of Aguascalientes — Banco del Bienestar burned", "time": "Feb 22", "detail": "Banco del Bienestar branch set on fire."}, {"id": "nl-reynosa", "lat": 25.717, "lng": -99.867, "type": "blockade", "size": "normal", "state": "Nuevo León", "title": "Autopista Monterrey-Reynosa — Attempted blockade", "time": "Feb 22", "detail": "Attempted blockade at Tamaulipas border. Dismantled within minutes by Fuerza Civil. 'Operativo Muralla' activated."}, {"id": "zac-gdl", "lat": 22.383, "lng": -103.183, "type": "burning", "size": "normal", "state": "Zacatecas", "title": "Carretera Zacatecas-Guadalajara (near km 224) — Blockades & burnings", "time": "Feb 22", "detail": "Total road closure. Vehicle burnings and narcobloqueos. Banco del Bienestar branches attacked in border municipalities."}, {"id": "hgo-tula", "lat": 20.056, "lng": -99.342, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Tula de Allende — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire."}, {"id": "hgo-tepeji", "lat": 19.903, "lng": -99.344, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Tepeji del Río — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire. Schools suspended."}, {"id": "hgo-mix", "lat": 20.23, "lng": -99.215, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Mixquiahuala de Juárez — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire."}, {"id": "hgo-ajacuba", "lat": 20.09, "lng": -99.12, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Ajacuba — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire."}, {"id": "hgo-atotonilco", "lat": 20.0, "lng": -99.22, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Atotonilco de Tula — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire."}, {"id": "hgo-tetepango", "lat": 20.14, "lng": -99.15, "type": "burning", "size": "normal", "state": "Hidalgo", "title": "Tetepango — Vehicles burned", "time": "Feb 22", "detail": "Vehicles set on fire."}, {"id": "edomex-circ", "lat": 19.619, "lng": -99.1, "type": "burning", "size": "normal", "state": "Estado de México", "title": "Circuito Exterior Mexiquense, km 19 — Vehicle burned as blockade", "time": "Feb 22", "detail": "Vehicle set on fire on major beltway near Ecatepec/Coacalco/Tultitlán corridor."}, {"id": "mor-temixco", "lat": 18.85, "lng": -99.231, "type": "burning", "size": "normal", "state": "Morelos", "title": "Temixco — Taxi and store burned", "time": "Feb 22", "detail": "Taxi set on fire. Commercial establishment attacked and burned."}, {"id": "mor-jiutepec", "lat": 18.883, "lng": -99.176, "type": "burning", "size": "normal", "state": "Morelos", "title": "Jiutepec — Convenience store burned, Colonia Miguel Hidalgo", "time": "Feb 22", "detail": "Convenience store set on fire by two armed men. Perpetrators identified, arrest operation launched."}, {"id": "tlax-ixtac", "lat": 19.35, "lng": -98.367, "type": "burning", "size": "normal", "state": "Tlaxcala", "title": "Carretera Ixtacuixtla-Atotonilco (Comunidad Espíritu Santo) — Vehicle burned", "time": "Feb 22, ~2:30 PM", "detail": "Two men positioned vehicle across road, set it on fire, fled. Near Puebla border."}, {"id": "qro-palmillas", "lat": 20.55, "lng": -99.967, "type": "shutdown", "size": "normal", "state": "Querétaro", "title": "Caseta de Palmillas — Toll booth closed", "time": "Feb 22", "detail": "Toll booth closed by CAPUFE due to security concerns. UNAM suspended Querétaro campus."}, {"id": "slp-lagos", "lat": 21.358, "lng": -101.961, "type": "shutdown", "size": "normal", "state": "San Luis Potosí", "title": "Caseta de Lagos de Moreno — Toll booth closed", "time": "Feb 22", "detail": "Toll booth closed. Toll road operations temporarily curtailed."}, {"id": "oax-istmo", "lat": 16.433, "lng": -95.2, "type": "shutdown", "size": "normal", "state": "Oaxaca", "title": "Istmo de Tehuantepec — Schools suspended, isolated blockades", "time": "Feb 23", "detail": "Schools suspended Monday. Isolated blockades cleared quickly."}, {"id": "lc-port", "lat": 17.957, "lng": -102.2, "type": "disruption", "size": "large", "state": "Michoacán", "title": "Lázaro Cárdenas — Port & transit disruption", "time": "Feb 22-23", "detail": "C5 Michoacán confirmed traffic disruptions. SAT office closed. DHL reported reduced port volumes. Key Pacific port for fentanyl precursor chemicals. No confirmed vehicle burnings."}];
+var statesGeo = null; // Will be loaded from CDN
+
+// Load high-resolution Mexican state GeoJSON
+(function loadStates() {
+  var urls = [
+    'https://cdn.jsdelivr.net/gh/angelnmara/geojson@master/mexicoHigh.json',
+    'https://cdn.jsdelivr.net/gh/PhantomInsights/mexico-geojson@main/national.json',
+    'https://raw.githubusercontent.com/angelnmara/geojson/master/mexicoHigh.json'
+  ];
+  function tryUrl(idx) {
+    if (idx >= urls.length) {
+      document.getElementById('loading').innerHTML = 'Error loading state boundaries. Please check your internet connection.';
+      return;
+    }
+    fetch(urls[idx])
+      .then(function(r) { if (!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(geo) {
+        statesGeo = geo;
+        initChoropleth();
+      })
+      .catch(function(e) { console.warn('Source '+idx+' failed:', e); tryUrl(idx+1); });
+  }
+  tryUrl(0);
+})();
+
+var typeColors = {
+  military_op:'#ff2d2d', burning:'#e74c3c', blockade:'#e67e22',
+  attempted:'#f39c12', armed_clash:'#c0392b', hq_attack:'#9b59b6',
+  shutdown:'#3498db', disruption:'#f1c40f', port:'#3498db', other:'#95a5a6'
+};
+
+var stateNameMap = {"jalisco": "Jalisco", "guerrero": "Guerrero", "michoacán": "Michoacán", "michoacán de ocampo": "Michoacán", "michoacan": "Michoacán", "michoacan de ocampo": "Michoacán", "guanajuato": "Guanajuato", "colima": "Colima", "veracruz": "Veracruz", "veracruz de ignacio de la llave": "Veracruz", "veracruz-llave": "Veracruz", "hidalgo": "Hidalgo", "baja california": "Baja California", "quintana roo": "Quintana Roo", "nayarit": "Nayarit", "aguascalientes": "Aguascalientes", "tamaulipas": "Tamaulipas", "puebla": "Puebla", "sinaloa": "Sinaloa", "morelos": "Morelos", "nuevo león": "Nuevo León", "nuevo leon": "Nuevo León", "zacatecas": "Zacatecas", "estado de méxico": "Estado de México", "estado de mexico": "Estado de México", "méxico": "Estado de México", "mexico": "Estado de México", "tlaxcala": "Tlaxcala", "querétaro": "Querétaro", "queretaro": "Querétaro", "querétaro de arteaga": "Querétaro", "san luis potosí": "San Luis Potosí", "san luis potosi": "San Luis Potosí", "oaxaca": "Oaxaca"};
+
+function norm(name) {
+  if (!name) return null;
+  var lo = name.toLowerCase();
+  if (stateNameMap[lo]) return stateNameMap[lo];
+  var stripped = lo.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  for (var k in stateNameMap) {
+    if (k.normalize("NFD").replace(/[\u0300-\u036f]/g,"") === stripped) return stateNameMap[k];
+  }
+  for (var k in stateNameMap) {
+    if (lo.indexOf(k)!==-1 || k.indexOf(lo)!==-1) return stateNameMap[k];
+  }
+  return null;
+}
+
+// Aggregate
+var sd = {};
+incidents.forEach(function(inc) {
+  var st = inc.state;
+  if (!sd[st]) sd[st] = {count:0, incidents:[], bounds:null};
+  sd[st].count++;
+  sd[st].incidents.push(inc);
+});
+var sorted = Object.keys(sd).sort(function(a,b){ return sd[b].count - sd[a].count; });
+var maxC = 56;
+
+function getColor(c) {
+  if (!c) return '#1a1a2e';
+  var r = Math.sqrt(c/maxC);
+  return 'rgb('+Math.round(50+r*181)+','+Math.round(20+(1-r)*30)+','+Math.round(20+(1-r)*20)+')';
+}
+
+// ======================================
+// MAP
+// ======================================
+var map = L.map('map', { center:[23.5,-102.0], zoom:5, maxZoom:18, minZoom:4 });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution:'&copy; OpenStreetMap &copy; CARTO', maxZoom:19
+}).addTo(map);
+L.control.scale({imperial:true,metric:true}).addTo(map);
+
+// Markers layer for zoomed state
+var markersLayer = L.layerGroup();
+
+function makeIcon(color, sz) {
+  return L.divIcon({
+    className:'custom-icon',
+    html:'<div style="width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+color+';border:2px solid rgba(255,255,255,0.8);box-shadow:0 0 8px '+color+'88,0 0 20px '+color+'44;"></div>',
+    iconSize:[sz,sz], iconAnchor:[sz/2,sz/2], popupAnchor:[0,-sz/2]
+  });
+}
+
+function showMarkers(stateName) {
+  markersLayer.clearLayers();
+  if (!sd[stateName]) return;
+  sd[stateName].incidents.forEach(function(inc) {
+    var color = typeColors[inc.type] || '#95a5a6';
+    var sz = inc.size==='large' ? 20 : 14;
+    var m = L.marker([inc.lat,inc.lng], {icon:makeIcon(color,sz)});
+    var h = '<h3>'+inc.title+'</h3>';
+    h += '<span class="state-tag">'+inc.state+'</span> ';
+    if (inc.time) h += '<div class="time">\u23F1 '+inc.time+'</div>';
+    h += '<div class="detail">'+inc.detail+'</div>';
+    m.bindPopup(h, {maxWidth:350});
+    markersLayer.addLayer(m);
+  });
+  markersLayer.addTo(map);
+}
+
+// ======================================
+// CHOROPLETH
+// ======================================
+var geoLayer = null;
+var stateFeatures = {};
+
+function styleF(f) {
+  var name = f.properties.name || '';
+  var n = norm(name) || name;
+  var c = sd[n] ? sd[n].count : 0;
+  return {
+    fillColor: getColor(c),
+    weight: c > 0 ? 2 : 1,
+    opacity: 1,
+    color: c > 0 ? '#e74c3c88' : '#33333388',
+    fillOpacity: c > 0 ? 0.75 : 0.15
+  };
+}
+
+function initChoropleth() {
+  // Remove loading indicator
+  var loadEl = document.getElementById('loading');
+  if (loadEl) loadEl.remove();
+
+  geoLayer = L.geoJSON(statesGeo, {
+  style: styleF,
+  onEachFeature: function(feature, layer) {
+    var name = feature.properties.name || 'Unknown';
+    var n = norm(name) || name;
+    var c = sd[n] ? sd[n].count : 0;
+
+    if (n) {
+      stateFeatures[n] = layer;
+      if (sd[n]) sd[n].bounds = layer.getBounds();
+    }
+
+    layer.bindTooltip(
+      '<strong>'+n+'</strong><br>'+c+' incident'+(c!==1?'s':''),
+      {sticky:true, className:'state-tooltip'}
+    );
+
+    layer.on({
+      mouseover: function(e) {
+        e.target.setStyle({weight:3, color:'#fff', fillOpacity:0.85});
+        e.target.bringToFront();
+      },
+      mouseout: function(e) { geoLayer.resetStyle(e.target); },
+      click: function() { if (sd[n]) selectState(n); }
+    });
+  }
+}).addTo(map);
+
+  // Build sidebar now that we have bounds
+  buildSidebar();
+}
+
+// ======================================
+// SIDEBAR
+// ======================================
+var activeState = null;
+
+function buildSidebar() {
+  var el = document.getElementById('state-list');
+  var h = '';
+  sorted.forEach(function(st) {
+    var safeId = st.replace(/[^a-zA-Z0-9]/g,'');
+    var safeSt = st.replace(/'/g,"\\'");
+    h += '<div class="state-item" data-state="'+st+'" onclick="selectState(\''+safeSt+'\')">';
+    h += '<span class="state-name">'+st+'</span>';
+    h += '<span class="state-badge">'+sd[st].count+'</span></div>';
+    h += '<div class="state-events" id="ev-'+safeId+'">';
+    sd[st].incidents.forEach(function(inc, i) {
+      var dc = typeColors[inc.type]||'#95a5a6';
+      h += '<div class="event-item" onclick="event.stopPropagation();flyTo(\''+safeSt+'\','+i+')">';
+      h += '<div class="event-title"><span class="event-type-dot" style="background:'+dc+'"></span>'+inc.title+'</div>';
+      if (inc.time) h += '<div class="event-time">\u23F1 '+inc.time+'</div>';
+      h += '</div>';
+    });
+    h += '<button class="zoom-btn" onclick="event.stopPropagation();selectState(\''+safeSt+'\')">\uD83D\uDD0D Zoom to '+st+'</button>';
+    h += '</div>';
+  });
+  el.innerHTML = h;
+};
+
+function selectState(st) {
+  if (activeState === st) { resetView(); return; }
+  activeState = st;
+
+  document.querySelectorAll('.state-item').forEach(function(el){ el.classList.remove('active'); });
+  document.querySelectorAll('.state-events').forEach(function(el){ el.classList.remove('open'); });
+
+  var item = document.querySelector('.state-item[data-state="'+st+'"]');
+  if (item) {
+    item.classList.add('active');
+    var next = item.nextElementSibling;
+    if (next) { next.classList.add('open'); next.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+  }
+  document.getElementById('backBtn').style.display = 'inline-block';
+
+  // Highlight on map
+  geoLayer.eachLayer(function(l){ geoLayer.resetStyle(l); });
+  if (stateFeatures[st]) {
+    stateFeatures[st].setStyle({weight:3,color:'#fff',fillOpacity:0.9});
+    stateFeatures[st].bringToFront();
+  }
+  showMarkers(st);
+  if (sd[st] && sd[st].bounds) map.fitBounds(sd[st].bounds, {padding:[30,30]});
+}
+
+function resetView() {
+  activeState = null;
+  document.querySelectorAll('.state-item').forEach(function(el){ el.classList.remove('active'); });
+  document.querySelectorAll('.state-events').forEach(function(el){ el.classList.remove('open'); });
+  document.getElementById('backBtn').style.display = 'none';
+  markersLayer.clearLayers();
+  geoLayer.eachLayer(function(l){ geoLayer.resetStyle(l); });
+  map.setView([23.5,-102.0], 5);
+}
+
+function flyTo(st, idx) {
+  var inc = sd[st].incidents[idx];
+  if (!inc) return;
+  if (activeState !== st) selectState(st);
+  map.setView([inc.lat, inc.lng], 13);
+  markersLayer.eachLayer(function(l){
+    var ll = l.getLatLng();
+    if (Math.abs(ll.lat-inc.lat)<0.001 && Math.abs(ll.lng-inc.lng)<0.001) l.openPopup();
+  });
+}
+
+// ======================================
+// LEGEND
+// ======================================
+(function() {
+  var lg = L.control({position:'bottomright'});
+  lg.onAdd = function() {
+    var d = L.DomUtil.create('div');
+    d.innerHTML = '<div id="legend">'+
+      '<h4>Events per State</h4>'+
+      '<div class="legend-row"><span class="legend-swatch" style="background:'+getColor(1)+'"></span> 1\u20133</div>'+
+      '<div class="legend-row"><span class="legend-swatch" style="background:'+getColor(5)+'"></span> 4\u20136</div>'+
+      '<div class="legend-row"><span class="legend-swatch" style="background:'+getColor(12)+'"></span> 7\u201315</div>'+
+      '<div class="legend-row"><span class="legend-swatch" style="background:'+getColor(25)+'"></span> 16\u201330</div>'+
+      '<div class="legend-row"><span class="legend-swatch" style="background:'+getColor(56)+'"></span> 30+</div>'+
+      '<div class="legend-row" style="margin-top:6px"><span class="legend-swatch" style="background:#1a1a2e;border:1px solid #333"></span> No events</div>'+
+      '</div>';
+    return d;
+  };
+  lg.addTo(map);
+})();
+
+// Info box
+(function() {
+  var ib = L.control({position:'topright'});
+  ib.onAdd = function() {
+    var d = L.DomUtil.create('div');
+    d.innerHTML = '<div class="info-box">'+
+      '<h4>CJNG Retaliatory Violence</h4>'+
+      '<div>Following the killing of <span class="hl">"El Mencho"</span> in Tapalpa, Jalisco</div>'+
+      '<div style="margin-top:6px"><span class="hl">252+</span> narcobloqueos</div>'+
+      '<div><span class="hl">74+</span> dead \u2022 <span class="hl">70+</span> arrested</div>'+
+      '<div><span class="hl">10,000+</span> troops deployed</div>'+
+      '<div style="margin-top:6px;font-size:11px;color:#888">Click a state to see individual events</div>'+
+      '</div>';
+    return d;
+  };
+  ib.addTo(map);
+})();
+</script>
+</body>
+</html>
